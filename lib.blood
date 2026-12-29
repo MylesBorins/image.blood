@@ -53,41 +53,41 @@ priv fn decode_image(bytes: [u8]) -> image.Image fails { bloodpact.Error } {
     }
 }
 
-priv fn arg_str_or(idx: u64, fallback: str) -> str needs { bloodpact.Js } fails { bloodpact.Error } {
-    match bloodpact.Js.arg_opt(idx)? {
-        .Some(v) => bloodpact.Js.as_str(v)?
+priv fn arg_str_or(idx: u64, fallback: str) -> str needs { bloodpact.Node } fails { bloodpact.Error } {
+    match bloodpact.Node.arg_opt(idx)? {
+        .Some(v) => bloodpact.Node.as_str(v)?
         .None => fallback.clone()
     }
 }
 
-priv fn arg_i64_or(idx: u64, fallback: i64) -> i64 needs { bloodpact.Js } fails { bloodpact.Error } {
-    match bloodpact.Js.arg_opt(idx)? {
-        .Some(v) => bloodpact.Js.as_i64(v)?
+priv fn arg_i64_or(idx: u64, fallback: i64) -> i64 needs { bloodpact.Node } fails { bloodpact.Error } {
+    match bloodpact.Node.arg_opt(idx)? {
+        .Some(v) => bloodpact.Node.as_i64(v)?
         .None => fallback
     }
 }
 
 // --- Exported N-API handlers ---
 
-priv fn probe() -> bloodpact.Value needs { bloodpact.Js } fails { bloodpact.Error } {
-    let bytes = bloodpact.Js.arg_bytes(0)?
+priv fn probe() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
+    let bytes = bloodpact.Node.arg_bytes(0)?
     let header = image.inspect(bytes, image.Caps.default()) catch {
         e => fail bloodpact.Error.message(image_error_msg(e))
     }
-    let obj = bloodpact.Js.object()?
-    bloodpact.Js.set(obj, "format", bloodpact.Js.string(format_name(header.format))?)?
-    bloodpact.Js.set(obj, "mime", bloodpact.Js.string(header.format.mime())?)?
-    bloodpact.Js.set(obj, "width", bloodpact.Js.int64(header.w.to_i64())?)?
-    bloodpact.Js.set(obj, "height", bloodpact.Js.int64(header.h.to_i64())?)?
-    bloodpact.Js.set(obj, "channels", bloodpact.Js.int64(header.channels.to_i64())?)?
-    bloodpact.Js.set(obj, "hasAlpha", bloodpact.Js.boolean(header.has_alpha)?)?
+    let obj = bloodpact.Node.object()?
+    bloodpact.Node.set(obj, "format", bloodpact.Node.string(format_name(header.format))?)?
+    bloodpact.Node.set(obj, "mime", bloodpact.Node.string(header.format.mime())?)?
+    bloodpact.Node.set(obj, "width", bloodpact.Node.int64(header.w.to_i64())?)?
+    bloodpact.Node.set(obj, "height", bloodpact.Node.int64(header.h.to_i64())?)?
+    bloodpact.Node.set(obj, "channels", bloodpact.Node.int64(header.channels.to_i64())?)?
+    bloodpact.Node.set(obj, "hasAlpha", bloodpact.Node.boolean(header.has_alpha)?)?
     obj
 }
 
-priv fn resize() -> bloodpact.Value needs { bloodpact.Js } fails { bloodpact.Error } {
-    let bytes = bloodpact.Js.arg_bytes(0)?
-    let width = bloodpact.Js.arg_i64(1)?
-    let height = bloodpact.Js.arg_i64(2)?
+priv fn resize() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
+    let bytes = bloodpact.Node.arg_bytes(0)?
+    let width = bloodpact.Node.arg_i64(1)?
+    let height = bloodpact.Node.arg_i64(2)?
     if width <= 0 || height <= 0 {
         fail bloodpact.Error.type_error("width and height must be positive integers")
     }
@@ -99,19 +99,19 @@ priv fn resize() -> bloodpact.Value needs { bloodpact.Js } fails { bloodpact.Err
         e => fail bloodpact.Error.message(image_error_msg(e))
     }
     let encoded = encode_image(resized, out_fmt)?
-    bloodpact.Js.buffer(encoded)?
+    bloodpact.Node.buffer(encoded)?
 }
 
-priv fn convert() -> bloodpact.Value needs { bloodpact.Js } fails { bloodpact.Error } {
-    let bytes = bloodpact.Js.arg_bytes(0)?
-    let out_fmt = bloodpact.Js.arg_str(1)?
+priv fn convert() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
+    let bytes = bloodpact.Node.arg_bytes(0)?
+    let out_fmt = bloodpact.Node.arg_str(1)?
     let src = decode_image(bytes)?
     let encoded = encode_image(src, out_fmt)?
-    bloodpact.Js.buffer(encoded)?
+    bloodpact.Node.buffer(encoded)?
 }
 
-priv fn flatten() -> bloodpact.Value needs { bloodpact.Js } fails { bloodpact.Error } {
-    let bytes = bloodpact.Js.arg_bytes(0)?
+priv fn flatten() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
+    let bytes = bloodpact.Node.arg_bytes(0)?
     let bg = arg_i64_or(1, 0x00ff_ffff)?
     let out_fmt = arg_str_or(2, "png")?
     let src = decode_image(bytes)?
@@ -119,12 +119,12 @@ priv fn flatten() -> bloodpact.Value needs { bloodpact.Js } fails { bloodpact.Er
         e => fail bloodpact.Error.message(image_error_msg(e))
     }
     let encoded = encode_image(flat, out_fmt)?
-    bloodpact.Js.buffer(encoded)?
+    bloodpact.Node.buffer(encoded)?
 }
 
-priv fn diff() -> bloodpact.Value needs { bloodpact.Js } fails { bloodpact.Error } {
-    let expected_bytes = bloodpact.Js.arg_bytes(0)?
-    let actual_bytes = bloodpact.Js.arg_bytes(1)?
+priv fn diff() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
+    let expected_bytes = bloodpact.Node.arg_bytes(0)?
+    let actual_bytes = bloodpact.Node.arg_bytes(1)?
     let tol = arg_i64_or(2, 0)?
     if tol < 0 || tol > 255 {
         fail bloodpact.Error.type_error("tolerance must be between 0 and 255")
@@ -135,26 +135,26 @@ priv fn diff() -> bloodpact.Value needs { bloodpact.Js } fails { bloodpact.Error
     let report = image.diff(expected, actual, opts) catch {
         e => fail bloodpact.Error.message(image_error_msg(e))
     }
-    let obj = bloodpact.Js.object()?
-    bloodpact.Js.set(obj, "width", bloodpact.Js.int64(report.w.to_i64())?)?
-    bloodpact.Js.set(obj, "height", bloodpact.Js.int64(report.h.to_i64())?)?
-    bloodpact.Js.set(obj, "totalPixels", bloodpact.Js.int64(report.total_pixels().to_i64())?)?
-    bloodpact.Js.set(obj, "exact", bloodpact.Js.int64(report.exact.to_i64())?)?
-    bloodpact.Js.set(obj, "withinTolerance", bloodpact.Js.int64(report.within_tolerance.to_i64())?)?
-    bloodpact.Js.set(obj, "mismatched", bloodpact.Js.int64(report.mismatched.to_i64())?)?
-    bloodpact.Js.set(obj, "maxDelta", bloodpact.Js.int64(report.max_delta.to_i64())?)?
-    bloodpact.Js.set(obj, "passed", bloodpact.Js.boolean(report.passed())?)?
+    let obj = bloodpact.Node.object()?
+    bloodpact.Node.set(obj, "width", bloodpact.Node.int64(report.w.to_i64())?)?
+    bloodpact.Node.set(obj, "height", bloodpact.Node.int64(report.h.to_i64())?)?
+    bloodpact.Node.set(obj, "totalPixels", bloodpact.Node.int64(report.total_pixels().to_i64())?)?
+    bloodpact.Node.set(obj, "exact", bloodpact.Node.int64(report.exact.to_i64())?)?
+    bloodpact.Node.set(obj, "withinTolerance", bloodpact.Node.int64(report.within_tolerance.to_i64())?)?
+    bloodpact.Node.set(obj, "mismatched", bloodpact.Node.int64(report.mismatched.to_i64())?)?
+    bloodpact.Node.set(obj, "maxDelta", bloodpact.Node.int64(report.max_delta.to_i64())?)?
+    bloodpact.Node.set(obj, "passed", bloodpact.Node.boolean(report.passed())?)?
     match report.dirty {
         .Some(rect) => {
-            let dirty = bloodpact.Js.object()?
-            bloodpact.Js.set(dirty, "x", bloodpact.Js.int64(rect.x.to_i64())?)?
-            bloodpact.Js.set(dirty, "y", bloodpact.Js.int64(rect.y.to_i64())?)?
-            bloodpact.Js.set(dirty, "width", bloodpact.Js.int64(rect.w.to_i64())?)?
-            bloodpact.Js.set(dirty, "height", bloodpact.Js.int64(rect.h.to_i64())?)?
-            bloodpact.Js.set(obj, "dirty", dirty)?
+            let dirty = bloodpact.Node.object()?
+            bloodpact.Node.set(dirty, "x", bloodpact.Node.int64(rect.x.to_i64())?)?
+            bloodpact.Node.set(dirty, "y", bloodpact.Node.int64(rect.y.to_i64())?)?
+            bloodpact.Node.set(dirty, "width", bloodpact.Node.int64(rect.w.to_i64())?)?
+            bloodpact.Node.set(dirty, "height", bloodpact.Node.int64(rect.h.to_i64())?)?
+            bloodpact.Node.set(obj, "dirty", dirty)?
         }
         .None => {
-            bloodpact.Js.set(obj, "dirty", bloodpact.Js.null()?)?
+            bloodpact.Node.set(obj, "dirty", bloodpact.Node.null()?)?
         }
     }
     obj
@@ -172,25 +172,25 @@ priv fn make_solid_image(w: u32, h: u32, r: u8, g: u8, b: u8, a: u8) -> image.Im
     image.Image { w: w, h: h, pixels: pixels }
 }
 
-priv fn create_solid() -> bloodpact.Value needs { bloodpact.Js } fails { bloodpact.Error } {
-    let width = bloodpact.Js.arg_i64(0)?
-    let height = bloodpact.Js.arg_i64(1)?
+priv fn create_solid() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
+    let width = bloodpact.Node.arg_i64(0)?
+    let height = bloodpact.Node.arg_i64(1)?
     if width <= 0 || height <= 0 {
         fail bloodpact.Error.type_error("width and height must be positive integers")
     }
-    let r = bloodpact.Js.arg_i64(2)?
-    let g = bloodpact.Js.arg_i64(3)?
-    let b = bloodpact.Js.arg_i64(4)?
+    let r = bloodpact.Node.arg_i64(2)?
+    let g = bloodpact.Node.arg_i64(3)?
+    let b = bloodpact.Node.arg_i64(4)?
     let a = arg_i64_or(5, 255)?
     let out_fmt = arg_str_or(6, "png")?
     let img = make_solid_image(width.to_u32(), height.to_u32(), r.to_u8(), g.to_u8(), b.to_u8(), a.to_u8())
     let encoded = encode_image(img, out_fmt)?
-    bloodpact.Js.buffer(encoded)?
+    bloodpact.Node.buffer(encoded)?
 }
 
 @c_fn("bloodpact_dispatch")
 pub fn dispatch(env: u64, info: u64) -> u64 {
-    provide { bloodpact.sys.Napi, bloodpact.Js.Live(env, info) } {
+    provide { bloodpact.sys.Napi, bloodpact.Live(env, info) } {
         bloodpact.finish(env, try {
             match bloodpact.dispatch_id(env, info)? {
                 0 => probe()?

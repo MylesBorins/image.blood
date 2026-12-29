@@ -4,9 +4,9 @@ Lock {
       name: "bloodpact"
       url: "https://github.com/MylesBorins/bloodpact.git"
       version: "0.1.1"
-      ref: "refs/tags/v0.2.1"
-      commit: "63f53241b23a4e8a8ff5e3b0ca7bb7acf4ba843e"
-      hash: "blake3:fc67fe9f7fdaf5dc968e6c1f599426db1f361ca4fa5d5d8f01d0460b9d95f35e"
+      ref: "refs/tags/v0.4.0"
+      commit: "06c3a2e418e4b1602a67b5aa9f9cc2dafb03c23c"
+      hash: "blake3:da2972184e45548b17719372e8a71fde121a248b4d77dcc42aa3a4abb4163eb5"
       path: "pkg/bloodpact"
       allow_ffi: true
     }
