@@ -1,0 +1,63 @@
+{
+  "name": "image.blood",
+  "version": "0.1.0",
+  "description": "Fast native image probing, resizing, conversion, and pixel diffing for Node.js, powered by Blood and bloodpact",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "bin": {
+    "image.blood": "./bin/image.blood.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "index.mjs",
+    "index.d.ts",
+    "lib.blood",
+    "package.blood",
+    "package.lock",
+    "README.md",
+    "LICENSE"
+  ],
+  "bloodpact": {
+    "binaryName": "image_blood",
+    "packagePrefix": "image.blood",
+    "targets": [
+      "darwin-arm64",
+      "linux-x64-gnu",
+      "linux-arm64-gnu"
+    ]
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "image",
+    "resize",
+    "diff",
+    "png",
+    "qoi",
+    "blood",
+    "bloodpact",
+    "napi"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MylesBorins/image.blood.git"
+  },
+  "homepage": "https://github.com/MylesBorins/image.blood#readme",
+  "bugs": {
+    "url": "https://github.com/MylesBorins/image.blood/issues"
+  },
+  "scripts": {
+    "build": "bloodpact build --target-name --esm",
+    "check": "bloodpact check",
+    "test": "bloodpact test",
+    "bench": "node ./bin/image.blood.mjs bench",
+    "clean": "bloodpact clean"
+  },
+  "devDependencies": {
+    "bloodpact": "^0.2.1"
+  },
+  "license": "Apache-2.0"
+}

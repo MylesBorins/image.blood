@@ -1,0 +1,5 @@
+.bloodpact/
+npm/
+*.node
+*.a
+node_modules/
