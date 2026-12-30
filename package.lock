@@ -4,9 +4,9 @@ Lock {
       name: "bloodpact"
       url: "https://github.com/MylesBorins/bloodpact.git"
       version: "0.1.1"
-      ref: "refs/tags/v0.4.0"
-      commit: "06c3a2e418e4b1602a67b5aa9f9cc2dafb03c23c"
-      hash: "blake3:da2972184e45548b17719372e8a71fde121a248b4d77dcc42aa3a4abb4163eb5"
+      ref: "refs/tags/v0.6.0"
+      commit: "0c46022bb53633c13b8645fb983c615d4429bd84"
+      hash: "blake3:10d4b9a3c10c14fda07be7f2a2e12053ca6572f152387022bbf3f405a9e9112d"
       path: "pkg/bloodpact"
       allow_ffi: true
     }
@@ -14,9 +14,9 @@ Lock {
       name: "image"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.26"
-      commit: "5e39bf1df33b6f948a10ad29dc8060682bf0233d"
-      hash: "blake3:6761a7d96cb23baeb6328b6fc69d577be5712f369ebddf77a76d3f1429a50621"
+      ref: "refs/tags/v0.0.28"
+      commit: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
+      hash: "blake3:8aaa27cadfc5679d94e1f2318e46d7585da73fc8a3e0a0219c65487ca7d1b53b"
       path: "pkg/image"
     }
   ]

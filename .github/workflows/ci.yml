@@ -35,6 +35,8 @@ jobs:
           sudo apt-get install -y clang
 
       - name: Install Blood
+        env:
+          BLOOD_VERSION: "0.0.28" # Must match the `image` ref in package.lock.
         run: |
           curl -fsSL https://blood-lang.org/install.sh | sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"

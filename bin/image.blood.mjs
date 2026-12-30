@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { extname } from "node:path";
 import { performance } from "node:perf_hooks";
-import { convert, createSolid, diff, flatten, probe, resize } from "../src/index.mjs";
+import { convert, createSolid, diff, flatten, probe, resize } from "../index.mjs";
 
 function parseArgs(argv) {
   const flags = {};
@@ -81,20 +81,20 @@ try {
   } else if (cmd === "diff") {
     if (!pos[0] || !pos[1]) throw new Error("Usage: image.blood diff <expected> <actual> [--tolerance 0]");
     const tol = flags.tolerance !== undefined ? Number(flags.tolerance) : 0;
-    const report = diff(readFileSync(pos[0]), readFileSync(pos[1]), tol);
+    const report = diff(readFileSync(pos[0]), readFileSync(pos[1]), { tolerance: tol });
     console.log(JSON.stringify(report, null, 2));
     if (!report.passed) process.exit(1);
   } else if (cmd === "bench") {
     const t0 = performance.now();
-    const img1024 = createSolid(1024, 1024, 180, 20, 40, 255, "png");
+    const img1024 = createSolid({ width: 1024, height: 1024, r: 180, g: 20, b: 40 });
     const t1 = performance.now();
     const hdr = probe(img1024);
     const t2 = performance.now();
-    const resized = resize(img1024, { width: 512, height: 512, filter: "lanczos", format: "png" });
+    const resized = resize(img1024, { width: 512, height: 512 });
     const t3 = performance.now();
     const qoi = convert(resized, "qoi");
     const t4 = performance.now();
-    const rep = diff(resized, qoi, 0);
+    const rep = diff(resized, qoi);
     const t5 = performance.now();
 
     console.log(`image.blood native benchmark (Blood SIMD image engine via bloodpact)`);

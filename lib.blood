@@ -1,234 +1,124 @@
 namespace image_blood
 
-priv fn format_name(f: image.Format) -> str {
-    match f {
-        .Png => "png"
-        .Jpeg => "jpeg"
-        .Gif => "gif"
-        .Webp => "webp"
-        .Bmp => "bmp"
-        .Qoi => "qoi"
-        .Ppm => "ppm"
-        .Tga => "tga"
-        .Tiff => "tiff"
+/// Pixels along one side of an image.
+pub type Size = u32 where self > 0
+
+/// The formats `image.blood` can write.
+@derive(Copy)
+pub enum OutputFormat { Png, Gif, Bmp, Qoi, Ppm }
+
+pub struct ImageInfo { format: image.Format, mime: str, width: u32, height: u32, channels: u8, has_alpha: bool }
+
+@derive(Copy)
+pub struct ResizeOptions {
+    width: Size
+    height: Size
+    filter: image.Filter = .Lanczos
+    format: OutputFormat = .Png
+}
+
+@derive(Copy)
+pub struct FlattenOptions {
+    /// An `0xRRGGBB` color.
+    background: u32 = 0x00ff_ffff
+    format: OutputFormat = .Png
+}
+
+@derive(Copy)
+pub struct DiffOptions {
+    /// The largest channel difference that still counts as a match.
+    tolerance: u8 = 0
+}
+
+@derive(Copy)
+pub struct SolidOptions {
+    width: Size
+    height: Size
+    r: u8
+    g: u8
+    b: u8
+    a: u8 = 255
+    format: OutputFormat = .Png
+}
+
+@derive(Copy)
+pub struct Rect { x: u32, y: u32, width: u32, height: u32 }
+
+/// Every pixel counts once in `exact`, `within_tolerance` or `mismatched`.
+@derive(Copy)
+pub struct DiffReport {
+    passed: bool
+    width: u32
+    height: u32
+    total_pixels: f64
+    exact: f64
+    within_tolerance: f64
+    mismatched: f64
+    max_delta: u8
+    /// Bounds the mismatched pixels. Absent when the images match.
+    dirty: Option<Rect>
+}
+
+priv fn decode(input: [u8]) -> image.Image fails { image.Error } { image.decode(input, image.Caps.default())? }
+
+priv fn encode(img: image.Image, format: OutputFormat) -> Vec<u8> fails { image.Error } {
+    match format {
+        .Png => image.png_encode(img)?
+        .Gif => image.gif_encode(img)?
+        .Bmp => image.bmp_encode(img)?
+        .Qoi => image.qoi_encode(img)?
+        .Ppm => image.ppm_encode(img)?
     }
 }
 
-priv fn image_error_msg(e: image.Error) -> str {
-    match e {
-        .Malformed => "Malformed image data"
-        .Unsupported => "Unsupported image format or feature"
-        .PixelLimit { w, h } => "Image dimensions (${w}x${h}) exceed pixel limit"
+/// Reads an image's format and size without decoding its pixels.
+@derive(bloodpact.Export)
+pub fn probe(input: [u8]) -> ImageInfo fails { image.Error } {
+    let h = image.inspect(input, image.Caps.default())?
+    ImageInfo { format: h.format, mime: h.format.mime(), width: h.w, height: h.h, channels: h.channels, has_alpha: h.has_alpha }
+}
+
+/// Resizes an image.
+@derive(bloodpact.Export)
+pub fn resize(input: [u8], options: ResizeOptions) -> Vec<u8> fails { image.Error } {
+    encode(image.resample(decode(input)?, options.width, options.height, options.filter)?, options.format)?
+}
+
+/// Converts an image to another format.
+@derive(bloodpact.Export)
+pub fn convert(input: [u8], format: OutputFormat) -> Vec<u8> fails { image.Error } { encode(decode(input)?, format)? }
+
+/// Removes transparency by drawing onto a background color.
+@derive(bloodpact.Export)
+pub fn flatten(input: [u8], options: FlattenOptions) -> Vec<u8> fails { image.Error } {
+    encode(image.flatten_rgba(decode(input)?, options.background)?, options.format)?
+}
+
+/// Compares two images pixel by pixel.
+@derive(bloodpact.Export)
+pub fn diff(expected: [u8], actual: [u8], options: DiffOptions) -> DiffReport fails { image.Error } {
+    let r = image.diff(decode(expected)?, decode(actual)?, image.DiffOptions.within(options.tolerance))?
+    DiffReport {
+        passed: r.passed(), width: r.w, height: r.h, total_pixels: r.total_pixels().to_f64(), exact: r.exact.to_f64(),
+        within_tolerance: r.within_tolerance.to_f64(), mismatched: r.mismatched.to_f64(), max_delta: r.max_delta,
+        dirty: match r.dirty { .Some(d) => .Some(Rect { x: d.x, y: d.y, width: d.w, height: d.h }), .None => .None },
     }
 }
 
-priv fn parse_filter(name: str) -> image.Filter fails { bloodpact.Error } {
-    match name {
-        "nearest" => .Nearest
-        "box" => .Box
-        "bilinear" => .Bilinear
-        "hamming" => .Hamming
-        "bicubic" => .Bicubic
-        "lanczos" => .Lanczos
-        "mks2013" => .Mks2013
-        "mks2021" => .Mks2021
-        _ => fail bloodpact.Error.type_error("Unknown resize filter '$name' (expected nearest|box|bilinear|hamming|bicubic|lanczos|mks2013|mks2021)")
-    }
+/// Creates a single-color image.
+@derive(bloodpact.Export)
+pub fn create_solid(options: SolidOptions) -> Vec<u8> fails { image.Error } {
+    let SolidOptions { width, height, r, g, b, a, format } = options
+    let count = width.to_u64() * height.to_u64()
+    let pixels: Vec<u8> = Vec.with_capacity(count * 4)
+    for _ in 0..count { pixels.push_bytes([r, g, b, a]) }
+    encode(image.Image { w: width, h: height, pixels }, format)?
 }
 
-priv fn encode_image(img: image.Image, fmt: str) -> Vec<u8> fails { bloodpact.Error } {
-    match fmt {
-        "png" => image.png_encode(img) catch { e => fail bloodpact.Error.message(image_error_msg(e)) }
-        "gif" => image.gif_encode(img) catch { e => fail bloodpact.Error.message(image_error_msg(e)) }
-        "bmp" => image.bmp_encode(img) catch { e => fail bloodpact.Error.message(image_error_msg(e)) }
-        "qoi" => image.qoi_encode(img) catch { e => fail bloodpact.Error.message(image_error_msg(e)) }
-        "ppm" => image.ppm_encode(img) catch { e => fail bloodpact.Error.message(image_error_msg(e)) }
-        _ => fail bloodpact.Error.type_error("Unsupported output format '$fmt' (expected png|gif|bmp|qoi|ppm)")
-    }
-}
-
-priv fn decode_image(bytes: [u8]) -> image.Image fails { bloodpact.Error } {
-    image.decode(bytes, image.Caps.default()) catch {
-        e => fail bloodpact.Error.message(image_error_msg(e))
-    }
-}
-
-priv fn arg_str_or(idx: u64, fallback: str) -> str needs { bloodpact.Node } fails { bloodpact.Error } {
-    match bloodpact.Node.arg_opt(idx)? {
-        .Some(v) => bloodpact.Node.as_str(v)?
-        .None => fallback.clone()
-    }
-}
-
-priv fn arg_i64_or(idx: u64, fallback: i64) -> i64 needs { bloodpact.Node } fails { bloodpact.Error } {
-    match bloodpact.Node.arg_opt(idx)? {
-        .Some(v) => bloodpact.Node.as_i64(v)?
-        .None => fallback
-    }
-}
-
-// --- Exported N-API handlers ---
-
-priv fn probe() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
-    let bytes = bloodpact.Node.arg_bytes(0)?
-    let header = image.inspect(bytes, image.Caps.default()) catch {
-        e => fail bloodpact.Error.message(image_error_msg(e))
-    }
-    let obj = bloodpact.Node.object()?
-    bloodpact.Node.set(obj, "format", bloodpact.Node.string(format_name(header.format))?)?
-    bloodpact.Node.set(obj, "mime", bloodpact.Node.string(header.format.mime())?)?
-    bloodpact.Node.set(obj, "width", bloodpact.Node.int64(header.w.to_i64())?)?
-    bloodpact.Node.set(obj, "height", bloodpact.Node.int64(header.h.to_i64())?)?
-    bloodpact.Node.set(obj, "channels", bloodpact.Node.int64(header.channels.to_i64())?)?
-    bloodpact.Node.set(obj, "hasAlpha", bloodpact.Node.boolean(header.has_alpha)?)?
-    obj
-}
-
-priv fn resize() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
-    let bytes = bloodpact.Node.arg_bytes(0)?
-    let width = bloodpact.Node.arg_i64(1)?
-    let height = bloodpact.Node.arg_i64(2)?
-    if width <= 0 || height <= 0 {
-        fail bloodpact.Error.type_error("width and height must be positive integers")
-    }
-    let filter_name = arg_str_or(3, "lanczos")?
-    let out_fmt = arg_str_or(4, "png")?
-    let filter = parse_filter(filter_name)?
-    let src = decode_image(bytes)?
-    let resized = image.resample(src, width.to_u32(), height.to_u32(), filter) catch {
-        e => fail bloodpact.Error.message(image_error_msg(e))
-    }
-    let encoded = encode_image(resized, out_fmt)?
-    bloodpact.Node.buffer(encoded)?
-}
-
-priv fn convert() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
-    let bytes = bloodpact.Node.arg_bytes(0)?
-    let out_fmt = bloodpact.Node.arg_str(1)?
-    let src = decode_image(bytes)?
-    let encoded = encode_image(src, out_fmt)?
-    bloodpact.Node.buffer(encoded)?
-}
-
-priv fn flatten() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
-    let bytes = bloodpact.Node.arg_bytes(0)?
-    let bg = arg_i64_or(1, 0x00ff_ffff)?
-    let out_fmt = arg_str_or(2, "png")?
-    let src = decode_image(bytes)?
-    let flat = image.flatten_rgba(src, bg.to_u32()) catch {
-        e => fail bloodpact.Error.message(image_error_msg(e))
-    }
-    let encoded = encode_image(flat, out_fmt)?
-    bloodpact.Node.buffer(encoded)?
-}
-
-priv fn diff() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
-    let expected_bytes = bloodpact.Node.arg_bytes(0)?
-    let actual_bytes = bloodpact.Node.arg_bytes(1)?
-    let tol = arg_i64_or(2, 0)?
-    if tol < 0 || tol > 255 {
-        fail bloodpact.Error.type_error("tolerance must be between 0 and 255")
-    }
-    let expected = decode_image(expected_bytes)?
-    let actual = decode_image(actual_bytes)?
-    let opts = image.DiffOptions.within(tol.to_u8())
-    let report = image.diff(expected, actual, opts) catch {
-        e => fail bloodpact.Error.message(image_error_msg(e))
-    }
-    let obj = bloodpact.Node.object()?
-    bloodpact.Node.set(obj, "width", bloodpact.Node.int64(report.w.to_i64())?)?
-    bloodpact.Node.set(obj, "height", bloodpact.Node.int64(report.h.to_i64())?)?
-    bloodpact.Node.set(obj, "totalPixels", bloodpact.Node.int64(report.total_pixels().to_i64())?)?
-    bloodpact.Node.set(obj, "exact", bloodpact.Node.int64(report.exact.to_i64())?)?
-    bloodpact.Node.set(obj, "withinTolerance", bloodpact.Node.int64(report.within_tolerance.to_i64())?)?
-    bloodpact.Node.set(obj, "mismatched", bloodpact.Node.int64(report.mismatched.to_i64())?)?
-    bloodpact.Node.set(obj, "maxDelta", bloodpact.Node.int64(report.max_delta.to_i64())?)?
-    bloodpact.Node.set(obj, "passed", bloodpact.Node.boolean(report.passed())?)?
-    match report.dirty {
-        .Some(rect) => {
-            let dirty = bloodpact.Node.object()?
-            bloodpact.Node.set(dirty, "x", bloodpact.Node.int64(rect.x.to_i64())?)?
-            bloodpact.Node.set(dirty, "y", bloodpact.Node.int64(rect.y.to_i64())?)?
-            bloodpact.Node.set(dirty, "width", bloodpact.Node.int64(rect.w.to_i64())?)?
-            bloodpact.Node.set(dirty, "height", bloodpact.Node.int64(rect.h.to_i64())?)?
-            bloodpact.Node.set(obj, "dirty", dirty)?
-        }
-        .None => {
-            bloodpact.Node.set(obj, "dirty", bloodpact.Node.null()?)?
-        }
-    }
-    obj
-}
-
-priv fn make_solid_image(w: u32, h: u32, r: u8, g: u8, b: u8, a: u8) -> image.Image {
-    let pixel_count = w.to_u64() * h.to_u64()
-    let pixels: Vec<u8> = Vec.with_capacity(pixel_count * 4)
-    for _ in 0..pixel_count {
-        pixels.push(r)
-        pixels.push(g)
-        pixels.push(b)
-        pixels.push(a)
-    }
-    image.Image { w: w, h: h, pixels: pixels }
-}
-
-priv fn create_solid() -> bloodpact.Value needs { bloodpact.Node } fails { bloodpact.Error } {
-    let width = bloodpact.Node.arg_i64(0)?
-    let height = bloodpact.Node.arg_i64(1)?
-    if width <= 0 || height <= 0 {
-        fail bloodpact.Error.type_error("width and height must be positive integers")
-    }
-    let r = bloodpact.Node.arg_i64(2)?
-    let g = bloodpact.Node.arg_i64(3)?
-    let b = bloodpact.Node.arg_i64(4)?
-    let a = arg_i64_or(5, 255)?
-    let out_fmt = arg_str_or(6, "png")?
-    let img = make_solid_image(width.to_u32(), height.to_u32(), r.to_u8(), g.to_u8(), b.to_u8(), a.to_u8())
-    let encoded = encode_image(img, out_fmt)?
-    bloodpact.Node.buffer(encoded)?
-}
-
-@c_fn("bloodpact_dispatch")
-pub fn dispatch(env: u64, info: u64) -> u64 {
-    provide { bloodpact.sys.Napi, bloodpact.Live(env, info) } {
-        bloodpact.finish(env, try {
-            match bloodpact.dispatch_id(env, info)? {
-                0 => probe()?
-                1 => resize()?
-                2 => convert()?
-                3 => flatten()?
-                4 => diff()?
-                5 => create_solid()?
-                id => fail bloodpact.Error.message("Unknown export id: $id")
-            }
-        })
-    }
-}
-
-@export("napi_register_module_v1")
-pub fn napi_register_module_v1(env: u64, exports: u64) -> u64 {
-    provide { bloodpact.sys.Napi } {
-        bloodpact.init(env, exports) { m =>
-            try {
-                m.export_fn("probe", 0)?
-                m.export_fn("resize", 1)?
-                m.export_fn("convert", 2)?
-                m.export_fn("flatten", 3)?
-                m.export_fn("diff", 4)?
-                m.export_fn("createSolid", 5)?
-            }
-        }
-    }
-}
-
-test "solid image round-trips through png and diff" {
-    let img1 = make_solid_image(8, 8, 200, 10, 20, 255)
-    let png = image.png_encode(img1)?
-    let hdr = image.inspect(png, image.Caps.default())?
-    assert hdr.w == 8
-    assert hdr.h == 8
-    assert format_name(hdr.format) == "png"
-    let decoded = image.decode(png, image.Caps.default())?
-    let rep = image.diff(img1, decoded, image.DiffOptions.exact())?
-    assert rep.passed()
+test "a solid image survives png" {
+    let png = create_solid(SolidOptions { width: 8, height: 4, r: 200, g: 10, b: 20 })?
+    let info = probe(png)?
+    assert info.format is .Png
+    assert info.width == 8 && info.height == 4
+    assert diff(png, resize(png, ResizeOptions { width: 8, height: 4 })?, DiffOptions {})?.passed
 }

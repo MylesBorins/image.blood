@@ -3,16 +3,15 @@
   "version": "0.1.2",
   "description": "Fast native image probing, resizing, conversion, and pixel diffing for Node.js, powered by Blood and bloodpact",
   "type": "module",
-  "main": "./src/index.mjs",
-  "types": "./src/index.d.ts",
+  "main": "./index.mjs",
+  "types": "./index.d.mts",
   "bin": {
     "image.blood": "./bin/image.blood.mjs"
   },
   "files": [
     "bin",
-    "src",
     "index.mjs",
-    "index.d.ts",
+    "index.d.mts",
     "lib.blood",
     "package.blood",
     "package.lock",
@@ -50,14 +49,14 @@
     "url": "https://github.com/MylesBorins/image.blood/issues"
   },
   "scripts": {
-    "build": "bloodpact build --target-name --esm",
+    "build": "bloodpact build --target-name",
     "check": "bloodpact check",
     "test": "bloodpact test",
     "bench": "node ./bin/image.blood.mjs bench",
     "clean": "bloodpact clean"
   },
   "devDependencies": {
-    "bloodpact": "^0.4.0"
+    "bloodpact": "^0.6.0"
   },
   "license": "Apache-2.0"
 }

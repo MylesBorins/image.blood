@@ -32,14 +32,16 @@ const input = readFileSync("photo.png");
 const info = probe(input);
 // { format: "png", mime: "image/png", width: 1024, height: 1024, channels: 3, hasAlpha: false }
 
-const thumb = resize(input, { width: 256, height: 256, filter: "lanczos", format: "png" });
+const thumb = resize(input, { width: 256, height: 256, filter: "lanczos" });
 writeFileSync("thumb.png", thumb);
 
 const qoi = convert(thumb, "qoi");
-const flat = flatten(thumb, { background: 0xffffff, format: "png" });
+const flat = flatten(thumb, { background: 0xffffff });
 
 const report = diff(thumb, flat, { tolerance: 2 });
 ```
+
+Options left out use their defaults: `lanczos`, `png`, a white background and a tolerance of 0. Bad arguments throw a `TypeError`. Images that cannot be read throw an error whose `code` is `malformed`, `unsupported` or `pixelLimit`.
 
 ## CLI usage
 
@@ -56,7 +58,7 @@ npx image.blood bench
 
 ## Building from source
 
-Requires [Blood](https://blood-lang.org), Clang 16+, and Node.js >= 24.19 / 26.5:
+Requires [Blood](https://blood-lang.org), Clang 16+, and Node.js >= 22:
 
 ```bash
 npm install
