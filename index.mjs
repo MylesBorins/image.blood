@@ -36,5 +36,6 @@ if (localPath) {
   }
 }
 
-export const { probe, resize, convert, flatten, diff, createSolid } = addon;
+const { probe: $probe, resize: $resize, convert: $convert, flatten: $flatten, diff: $diff, createSolid: $createSolid } = addon;
+export { $probe as probe, $resize as resize, $convert as convert, $flatten as flatten, $diff as diff, $createSolid as createSolid };
 export default addon;

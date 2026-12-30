@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { convert, createSolid, diff, flatten, probe, resize } from "../src/index.mjs";
+import native from "../index.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(ROOT, "bin", "image.blood.mjs");
@@ -88,6 +89,40 @@ describe("image.blood library", () => {
     assert.throws(() => resize(png, 0, 10), { name: "TypeError" });
     assert.throws(() => resize(png, 8, 8, "not-a-filter"), { name: "TypeError" });
     assert.throws(() => convert(png, "not-a-format"), { name: "TypeError" });
+  });
+});
+
+describe("typed exports", () => {
+  const png = createSolid(4, 4, 1, 2, 3, 255, "png");
+
+  it("throws declared failures as BloodError", () => {
+    assert.throws(() => probe(new Uint8Array([1, 2, 3])), (err) => {
+      assert.ok(err instanceof Error);
+      assert.equal(err.name, "BloodError");
+      assert.equal(err.type, "image_blood.ImageError");
+      assert.equal(typeof err.value.kind, "string");
+      assert.equal(err.message, err.value.message);
+      return true;
+    });
+  });
+
+  it("names the argument in TypeErrors", () => {
+    assert.throws(() => native.probe(), { name: "TypeError", message: "input: expected Uint8Array, got undefined" });
+    assert.throws(() => native.resize(png, "8", 8), { name: "TypeError", message: "width: expected number, got string" });
+    for (const bad of [1.5, -1, 2 ** 32, NaN, Infinity]) {
+      assert.throws(() => native.resize(png, bad, 8), { name: "TypeError", message: "width: expected an integer from 0 to 4294967295" });
+    }
+    assert.throws(() => native.diff(png, png, 256), { name: "TypeError", message: "tolerance: expected an integer from 0 to 255" });
+  });
+
+  it("accepts a plain Uint8Array and null or missing optionals", () => {
+    const plain = new Uint8Array(png);
+    assert.equal(native.probe(plain).width, 4);
+    assert.equal(native.probe(native.resize(plain, 2, 2, null, undefined)).width, 2);
+  });
+
+  it("hides its metadata", () => {
+    assert.equal(Object.keys(native).includes("__bloodpact"), false);
   });
 });
 

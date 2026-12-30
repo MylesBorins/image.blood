@@ -29,7 +29,8 @@ export function diff(expected, actual, toleranceOrOptions) {
     typeof toleranceOrOptions === "object" && toleranceOrOptions !== null
       ? toleranceOrOptions.tolerance
       : toleranceOrOptions;
-  return native.diff(expected, actual, tolerance);
+  const report = native.diff(expected, actual, tolerance);
+  return { ...report, dirty: report.dirty ?? null };
 }
 
 export function createSolid(width, height, r, g, b, a, format) {
