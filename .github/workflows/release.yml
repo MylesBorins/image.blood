@@ -47,7 +47,7 @@ jobs:
 
       - name: Build target binary and test
         run: |
-          npx bloodpact build --release --target-name --esm
+          npx bloodpact build --release --target-name
           npm test
 
       - uses: actions/upload-artifact@v7

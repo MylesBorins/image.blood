@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { convert, createSolid, diff, flatten, probe, resize } from "../src/index.mjs";
+import { convert, createSolid, diff, flatten, probe, resize } from "../index.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(ROOT, "bin", "image.blood.mjs");
 
 describe("image.blood library", () => {
   it("creates and probes PNG images without decoding pixels", () => {
-    const opaque = createSolid(64, 32, 220, 20, 60, 255, "png");
+    const opaque = createSolid({ width: 64, height: 32, r: 220, g: 20, b: 60 });
     assert.ok(Buffer.isBuffer(opaque));
     assert.deepEqual(probe(opaque), {
       format: "png",
@@ -23,26 +23,26 @@ describe("image.blood library", () => {
       hasAlpha: false,
     });
 
-    const translucent = createSolid(16, 16, 220, 20, 60, 128, "png");
+    const translucent = createSolid({ width: 16, height: 16, r: 220, g: 20, b: 60, a: 128 });
     assert.equal(probe(translucent).hasAlpha, true);
     assert.equal(probe(translucent).channels, 4);
   });
 
-  it("resizes images with options object or positional args", () => {
-    const src = createSolid(128, 64, 10, 120, 240, 255, "png");
-    const small = resize(src, { width: 32, height: 16, filter: "lanczos", format: "png" });
+  it("resizes images with defaults and named options", () => {
+    const src = createSolid({ width: 128, height: 64, r: 10, g: 120, b: 240 });
+    const small = resize(src, { width: 32, height: 16 });
     const info = probe(small);
     assert.equal(info.width, 32);
     assert.equal(info.height, 16);
     assert.equal(info.format, "png");
 
-    const bicubic = resize(src, 16, 8, "bicubic", "qoi");
+    const bicubic = resize(src, { width: 16, height: 8, filter: "bicubic", format: "qoi" });
     assert.equal(probe(bicubic).format, "qoi");
     assert.equal(probe(bicubic).width, 16);
   });
 
   it("converts between png, qoi, bmp, gif, and ppm", () => {
-    const png = createSolid(16, 16, 40, 180, 90, 255, "png");
+    const png = createSolid({ width: 16, height: 16, r: 40, g: 180, b: 90 });
     for (const fmt of ["qoi", "bmp", "gif", "ppm"]) {
       const converted = convert(png, fmt);
       const info = probe(converted);
@@ -53,25 +53,26 @@ describe("image.blood library", () => {
   });
 
   it("flattens semi-transparent images onto a background color", () => {
-    const translucent = createSolid(8, 8, 255, 0, 0, 128, "png");
-    const flat = flatten(translucent, { background: 0x000000, format: "png" });
+    const translucent = createSolid({ width: 8, height: 8, r: 255, g: 0, b: 0, a: 128 });
+    const flat = flatten(translucent, { background: 0x000000 });
     const info = probe(flat);
     assert.equal(info.width, 8);
     assert.equal(info.height, 8);
+    assert.equal(probe(flatten(translucent)).hasAlpha, false);
   });
 
   it("computes per-pixel diffs with tolerance and dirty bounds", () => {
-    const a = createSolid(16, 16, 100, 100, 100, 255, "png");
-    const b = createSolid(16, 16, 100, 100, 100, 255, "png");
-    const c = createSolid(16, 16, 105, 100, 100, 255, "png");
+    const a = createSolid({ width: 16, height: 16, r: 100, g: 100, b: 100 });
+    const b = createSolid({ width: 16, height: 16, r: 100, g: 100, b: 100 });
+    const c = createSolid({ width: 16, height: 16, r: 105, g: 100, b: 100 });
 
-    const exact = diff(a, b, 0);
+    const exact = diff(a, b);
     assert.equal(exact.passed, true);
     assert.equal(exact.mismatched, 0);
     assert.equal(exact.maxDelta, 0);
-    assert.equal(exact.dirty, null);
+    assert.equal(exact.dirty, undefined);
 
-    const strict = diff(a, c, 0);
+    const strict = diff(a, c);
     assert.equal(strict.passed, false);
     assert.equal(strict.mismatched, 256);
     assert.equal(strict.maxDelta, 5);
@@ -83,11 +84,23 @@ describe("image.blood library", () => {
     assert.equal(tolerant.withinTolerance, 256);
   });
 
-  it("throws TypeError on invalid dimensions or filter", () => {
-    const png = createSolid(8, 8, 0, 0, 0, 255, "png");
-    assert.throws(() => resize(png, 0, 10), { name: "TypeError" });
-    assert.throws(() => resize(png, 8, 8, "not-a-filter"), { name: "TypeError" });
-    assert.throws(() => convert(png, "not-a-format"), { name: "TypeError" });
+  it("throws TypeErrors that name the bad argument", () => {
+    const png = createSolid({ width: 8, height: 8, r: 0, g: 0, b: 0 });
+    const cases = [
+      [() => probe(), "input: expected Uint8Array, got undefined"],
+      [() => resize(png), "options: expected object, got undefined"],
+      [() => resize(png, { width: 0, height: 10 }), "options.width: must satisfy `value > 0`"],
+      [() => resize(png, { width: "8", height: 8 }), "options.width: expected number, got string"],
+      [() => resize(png, { width: 1.5, height: 8 }), "options.width: expected an integer from 0 to 4294967295"],
+      [() => diff(png, png, { tolerance: 256 }), "options.tolerance: expected an integer from 0 to 255"],
+      [() => convert(png, "jpeg"), 'format: expected "png" or "gif" or "bmp" or "qoi" or "ppm"'],
+    ];
+    for (const [call, message] of cases) assert.throws(call, { name: "TypeError", message });
+    assert.throws(() => resize(png, { width: 8, height: 8, filter: "nope" }), { name: "TypeError" });
+  });
+
+  it("throws coded errors for images it cannot read", () => {
+    assert.throws(() => probe(new Uint8Array([1, 2, 3])), { name: "BloodError", type: "image.Error", code: "unsupported" });
   });
 });
 
@@ -98,8 +111,8 @@ describe("image.blood CLI", () => {
       const inFile = join(tmp, "in.png");
       const outFile = join(tmp, "out.qoi");
       const diffFile = join(tmp, "other.png");
-      writeFileSync(inFile, createSolid(32, 32, 200, 30, 50, 255, "png"));
-      writeFileSync(diffFile, createSolid(32, 32, 10, 10, 10, 255, "png"));
+      writeFileSync(inFile, createSolid({ width: 32, height: 32, r: 200, g: 30, b: 50 }));
+      writeFileSync(diffFile, createSolid({ width: 32, height: 32, r: 10, g: 10, b: 10 }));
 
       const rProbe = spawnSync(process.execPath, [CLI, "probe", inFile], { encoding: "utf8" });
       assert.equal(rProbe.status, 0, rProbe.stderr);
