@@ -9,10 +9,31 @@ pub enum OutputFormat { Png, Gif, Bmp, Qoi, Ppm }
 
 pub struct ImageInfo { format: image.Format, mime: str, width: u32, height: u32, channels: u8, has_alpha: bool }
 
+/// Part of an image, measured in pixels from its top left corner.
+@derive(Copy)
+pub struct CropArea { x: u32 = 0, y: u32 = 0, width: Size, height: Size }
+
+@derive(Copy)
+pub struct CropOptions {
+    x: u32 = 0
+    y: u32 = 0
+    width: Size
+    height: Size
+    format: OutputFormat = .Png
+}
+
+@derive(Copy)
+pub enum CropError {
+    /// The crop extends past the edge of the image.
+    OutOfBounds { image_width: u32, image_height: u32 }
+}
+
 @derive(Copy)
 pub struct ResizeOptions {
     width: Size
     height: Size
+    /// The part of the image to resize. The default is all of it.
+    crop: Option<CropArea> = .None
     filter: image.Filter = .Lanczos
     format: OutputFormat = .Png
 }
@@ -71,6 +92,15 @@ priv fn encode(img: image.Image, format: OutputFormat) -> Vec<u8> fails { image.
     }
 }
 
+priv fn rect_in(img: image.Image, area: CropArea) -> image.Rect fails { CropError } {
+    let right = area.x.to_u64() + area.width.to_u64()
+    let bottom = area.y.to_u64() + area.height.to_u64()
+    if right > img.w.to_u64() || bottom > img.h.to_u64() {
+        fail CropError.OutOfBounds { image_width: img.w, image_height: img.h }
+    }
+    image.Rect { x: area.x, y: area.y, w: area.width, h: area.height }
+}
+
 /// Reads an image's format and size without decoding its pixels.
 @derive(bloodpact.Export)
 pub fn probe(input: [u8]) -> ImageInfo fails { image.Error } {
@@ -78,10 +108,25 @@ pub fn probe(input: [u8]) -> ImageInfo fails { image.Error } {
     ImageInfo { format: h.format, mime: h.format.mime(), width: h.w, height: h.h, channels: h.channels, has_alpha: h.has_alpha }
 }
 
-/// Resizes an image.
+/// Cuts out part of an image.
 @derive(bloodpact.Export)
-pub fn resize(input: [u8], options: ResizeOptions) -> Vec<u8> fails { image.Error } {
-    encode(image.resample(decode(input)?, options.width, options.height, options.filter)?, options.format)?
+pub fn crop(input: [u8], options: CropOptions) -> Vec<u8> fails { image.Error, CropError } {
+    let CropOptions { x, y, width, height, format } = options
+    let source = decode(input)?
+    let rect = rect_in(source, CropArea { x, y, width, height })?
+    encode(image.crop(source, rect)?, format)?
+}
+
+/// Resizes an image, or part of one.
+@derive(bloodpact.Export)
+pub fn resize(input: [u8], options: ResizeOptions) -> Vec<u8> fails { image.Error, CropError } {
+    let ResizeOptions { width, height, crop, filter, format } = options
+    let source = decode(input)?
+    let resized = match crop {
+        .Some(area) => image.resample_region(source, rect_in(source, area)?, width, height, filter)?
+        .None => image.resample(source, width, height, filter)?
+    }
+    encode(resized, format)?
 }
 
 /// Converts an image to another format.
