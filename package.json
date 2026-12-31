@@ -1,6 +1,6 @@
 {
   "name": "image.blood",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Fast native image probing, cropping, resizing, conversion, and pixel diffing for Node.js, powered by Blood and bloodpact",
   "type": "module",
   "main": "./index.mjs",
