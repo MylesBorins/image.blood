@@ -2,7 +2,7 @@ Package {
     name: "image_blood"
     version: "0.1.0"
     deps: [
-        Dep { name: "bloodpact", source: .Git { url: "https://github.com/MylesBorins/bloodpact.git", tag: "v0.6.0", path: "pkg/bloodpact" }, allow_ffi: true }
+        Dep { name: "bloodpact", source: .Git { url: "https://github.com/MylesBorins/bloodpact.git", tag: "v0.6.2", path: "pkg/bloodpact" }, allow_ffi: true }
         Dep { name: "image", source: .Blood }
     ]
     ffi: Ffi {
