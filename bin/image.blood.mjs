@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { extname } from "node:path";
 import { performance } from "node:perf_hooks";
-import { convert, createSolid, diff, flatten, probe, resize } from "../index.mjs";
+import { convert, createSolid, crop, diff, flatten, probe, resize } from "../index.mjs";
 
 function parseArgs(argv) {
   const flags = {};
@@ -38,6 +38,8 @@ function usage() {
 Commands:
   probe <file>                                         Inspect image metadata without decoding pixels
   resize <in> <out> --width W --height H [--filter F]  Resize image (default filter: lanczos)
+         [--crop X,Y,W,H]                              Resize only this part of the image
+  crop <in> <out> --width W --height H [--x X] [--y Y] Cut out part of an image
   convert <in> <out> [--format png|gif|bmp|qoi|ppm]    Convert between image formats
   flatten <in> <out> [--bg RRGGBB] [--format F]        Flatten alpha onto a background color
   diff <expected> <actual> [--tolerance N]             Per-pixel diff (exits 1 on mismatch)
@@ -54,13 +56,29 @@ try {
     console.log(JSON.stringify(info, null, 2));
   } else if (cmd === "resize") {
     if (!pos[0] || !pos[1] || !flags.width || !flags.height) {
-      throw new Error("Usage: image.blood resize <in> <out> --width <W> --height <H> [--filter lanczos] [--format png]");
+      throw new Error("Usage: image.blood resize <in> <out> --width <W> --height <H> [--crop X,Y,W,H] [--filter lanczos] [--format png]");
     }
     const fmt = inferFormat(pos[1], flags.format);
+    const [x, y, width, height] = String(flags.crop ?? "").split(",").map(Number);
     const out = resize(readFileSync(pos[0]), {
+      crop: flags.crop === undefined ? undefined : { x, y, width, height },
       width: Number(flags.width),
       height: Number(flags.height),
       filter: flags.filter,
+      format: fmt,
+    });
+    writeFileSync(pos[1], out);
+    console.log(`ok: wrote ${pos[1]} (${out.length} bytes, ${flags.width}x${flags.height} ${fmt})`);
+  } else if (cmd === "crop") {
+    if (!pos[0] || !pos[1] || !flags.width || !flags.height) {
+      throw new Error("Usage: image.blood crop <in> <out> --width <W> --height <H> [--x 0] [--y 0] [--format png]");
+    }
+    const fmt = inferFormat(pos[1], flags.format);
+    const out = crop(readFileSync(pos[0]), {
+      x: Number(flags.x ?? 0),
+      y: Number(flags.y ?? 0),
+      width: Number(flags.width),
+      height: Number(flags.height),
       format: fmt,
     });
     writeFileSync(pos[1], out);

@@ -36,6 +36,6 @@ if (localPath) {
   }
 }
 
-const { convert: $convert, createSolid: $createSolid, diff: $diff, flatten: $flatten, probe: $probe, resize: $resize } = addon;
-export { $convert as convert, $createSolid as createSolid, $diff as diff, $flatten as flatten, $probe as probe, $resize as resize };
+const { convert: $convert, createSolid: $createSolid, crop: $crop, diff: $diff, flatten: $flatten, probe: $probe, resize: $resize } = addon;
+export { $convert as convert, $createSolid as createSolid, $crop as crop, $diff as diff, $flatten as flatten, $probe as probe, $resize as resize };
 export default addon;

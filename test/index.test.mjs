@@ -5,10 +5,17 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { convert, createSolid, diff, flatten, probe, resize } from "../index.mjs";
+import { convert, createSolid, crop, diff, flatten, probe, resize } from "../index.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(ROOT, "bin", "image.blood.mjs");
+
+/** A 4x3 image where each pixel's red is its column and its green is its row. */
+const GRID = Buffer.concat([
+  Buffer.from("P6 4 3 255\n"),
+  Buffer.from(Array.from({ length: 12 }, (_, i) => [i % 4, Math.floor(i / 4), 7]).flat()),
+]);
+const pixels = (ppm) => [...ppm.subarray(-probe(ppm).width * probe(ppm).height * 3)];
 
 describe("image.blood library", () => {
   it("creates and probes PNG images without decoding pixels", () => {
@@ -39,6 +46,37 @@ describe("image.blood library", () => {
     const bicubic = resize(src, { width: 16, height: 8, filter: "bicubic", format: "qoi" });
     assert.equal(probe(bicubic).format, "qoi");
     assert.equal(probe(bicubic).width, 16);
+  });
+
+  it("crops to the exact pixels asked for", () => {
+    const part = crop(GRID, { x: 1, y: 1, width: 2, height: 2, format: "ppm" });
+    assert.deepEqual(pixels(part), [1, 1, 7, 2, 1, 7, 1, 2, 7, 2, 2, 7]);
+    assert.deepEqual(pixels(crop(GRID, { width: 1, height: 1, format: "ppm" })), [0, 0, 7]);
+    assert.deepEqual(crop(GRID, { width: 4, height: 3, format: "ppm" }), convert(GRID, "ppm"));
+    assert.equal(probe(crop(GRID, { width: 1, height: 1 })).format, "png");
+  });
+
+  it("resizes part of an image without mixing in the pixels around it", () => {
+    const options = { width: 5, height: 4, format: "ppm" };
+    const area = { x: 1, y: 1, width: 2, height: 2 };
+    for (const filter of ["nearest", "lanczos"]) {
+      const twoSteps = resize(crop(GRID, area), { ...options, filter });
+      assert.deepEqual(resize(GRID, { ...options, filter, crop: area }), twoSteps);
+    }
+  });
+
+  it("refuses crops that extend past the image", () => {
+    const expected = {
+      name: "BloodError", type: "image_blood.CropError", code: "outOfBounds",
+      value: { $: "outOfBounds", imageWidth: 4, imageHeight: 3 },
+    };
+    const areas = [
+      { x: 3, width: 2, height: 1 }, { y: 3, width: 1, height: 1 }, { width: 4, height: 4 }, { x: 2 ** 32 - 1, width: 2, height: 1 },
+    ];
+    for (const area of areas) {
+      assert.throws(() => crop(GRID, area), expected);
+      assert.throws(() => resize(GRID, { width: 1, height: 1, crop: area }), expected);
+    }
   });
 
   it("converts between png, qoi, bmp, gif, and ppm", () => {
@@ -92,6 +130,9 @@ describe("image.blood library", () => {
       [() => resize(png, { width: 0, height: 10 }), "options.width: must satisfy `value > 0`"],
       [() => resize(png, { width: "8", height: 8 }), "options.width: expected number, got string"],
       [() => resize(png, { width: 1.5, height: 8 }), "options.width: expected an integer from 0 to 4294967295"],
+      [() => crop(png, { width: 0, height: 1 }), "options.width: must satisfy `value > 0`"],
+      [() => crop(png, { x: -1, width: 1, height: 1 }), "options.x: expected an integer from 0 to 4294967295"],
+      [() => resize(png, { width: 8, height: 8, crop: { width: 1 } }), "options.crop.height: expected number, got undefined"],
       [() => diff(png, png, { tolerance: 256 }), "options.tolerance: expected an integer from 0 to 255"],
       [() => convert(png, "jpeg"), 'format: expected "png" or "gif" or "bmp" or "qoi" or "ppm"'],
     ];
@@ -127,6 +168,17 @@ describe("image.blood CLI", () => {
       const resizedInfo = probe(readFileSync(outFile));
       assert.equal(resizedInfo.format, "qoi");
       assert.equal(resizedInfo.width, 16);
+
+      const rCrop = spawnSync(process.execPath, [CLI, "crop", inFile, outFile, "--x", "4", "--width", "8", "--height", "6"], { encoding: "utf8" });
+      assert.equal(rCrop.status, 0, rCrop.stderr);
+      assert.deepEqual([probe(readFileSync(outFile)).width, probe(readFileSync(outFile)).height], [8, 6]);
+
+      const area = ["--width", "2", "--height", "2", "--crop"];
+      const rCropResize = spawnSync(process.execPath, [CLI, "resize", inFile, outFile, ...area, "4,4,8,8"], { encoding: "utf8" });
+      assert.equal(rCropResize.status, 0, rCropResize.stderr);
+      const rPastEdge = spawnSync(process.execPath, [CLI, "resize", inFile, outFile, ...area, "30,0,8,8"], { encoding: "utf8" });
+      assert.equal(rPastEdge.status, 1);
+      assert.match(rPastEdge.stderr, /extends past the edge/);
 
       const rDiffPass = spawnSync(process.execPath, [CLI, "diff", inFile, inFile], { encoding: "utf8" });
       assert.equal(rDiffPass.status, 0, rDiffPass.stderr);

@@ -21,6 +21,14 @@ export interface SolidOptions {
   a?: number;
   format?: OutputFormat;
 }
+export interface CropOptions {
+  x?: number;
+  y?: number;
+  width: number;
+  height: number;
+  format?: OutputFormat;
+}
+export type CropError = { $: "outOfBounds"; imageWidth: number; imageHeight: number };
 export interface DiffOptions {
   /** The largest channel difference that still counts as a match. */
   tolerance?: number;
@@ -58,6 +66,13 @@ export interface ImageInfo {
   channels: number;
   hasAlpha: boolean;
 }
+/** Part of an image, measured in pixels from its top left corner. */
+export interface CropArea {
+  x?: number;
+  y?: number;
+  width: number;
+  height: number;
+}
 /**
  * Pillow-compatible RGBA8 resampling. Unlike resize's high-precision Lanczos3,
  * non-nearest filters round to premultiplied bytes between passes.
@@ -66,6 +81,8 @@ export type Filter = "nearest" | "box" | "bilinear" | "hamming" | "bicubic" | "l
 export interface ResizeOptions {
   width: number;
   height: number;
+  /** The part of the image to resize. The default is all of it. */
+  crop?: CropArea;
   filter?: Filter;
   format?: OutputFormat;
 }
@@ -79,6 +96,12 @@ export declare function convert(input: Uint8Array, format: OutputFormat): Buffer
  * @throws {BloodError<"image.Error", "malformed" | "unsupported" | "pixelLimit", ImageError>}
  */
 export declare function createSolid(options: SolidOptions): Buffer;
+/**
+ * Cuts out part of an image.
+ * @throws {BloodError<"image_blood.CropError", "outOfBounds", CropError>}
+ * @throws {BloodError<"image.Error", "malformed" | "unsupported" | "pixelLimit", ImageError>}
+ */
+export declare function crop(input: Uint8Array, options: CropOptions): Buffer;
 /**
  * Compares two images pixel by pixel.
  * @throws {BloodError<"image.Error", "malformed" | "unsupported" | "pixelLimit", ImageError>}
@@ -95,13 +118,15 @@ export declare function flatten(input: Uint8Array, options?: FlattenOptions): Bu
  */
 export declare function probe(input: Uint8Array): ImageInfo;
 /**
- * Resizes an image.
+ * Resizes an image, or part of one.
+ * @throws {BloodError<"image_blood.CropError", "outOfBounds", CropError>}
  * @throws {BloodError<"image.Error", "malformed" | "unsupported" | "pixelLimit", ImageError>}
  */
 export declare function resize(input: Uint8Array, options: ResizeOptions): Buffer;
 declare const $addon: {
   convert: typeof convert;
   createSolid: typeof createSolid;
+  crop: typeof crop;
   diff: typeof diff;
   flatten: typeof flatten;
   probe: typeof probe;
