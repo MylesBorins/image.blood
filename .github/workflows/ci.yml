@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_call:
 
+env:
+  BLOOD_VERSION: "0.0.28" # Read by Blood's installer. Must match package.lock.
+
 jobs:
   test:
     strategy:
@@ -35,8 +38,6 @@ jobs:
           sudo apt-get install -y clang
 
       - name: Install Blood
-        env:
-          BLOOD_VERSION: "0.0.28" # Must match the `image` ref in package.lock.
         run: |
           curl -fsSL https://blood-lang.org/install.sh | sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
